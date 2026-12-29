@@ -96,8 +96,3 @@ export interface PlannedMeal {
 export interface MealPlan {
   days: Record<MealSlot, PlannedMeal>[];
 }
-
-export interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-}

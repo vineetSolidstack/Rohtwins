@@ -1,13 +1,15 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { newId, useExercises, usePrograms, useReady } from "@/lib/store";
+import VideoPlayer from "@/components/VideoPlayer";
+import { canManage, newId, useExercises, usePrograms, useReady, useSession } from "@/lib/store";
 import { MUSCLES, type Exercise, type Program, type ProgramItem } from "@/lib/types";
 
 const BLANK: Exercise = { id: "", name: "", muscle: "Chest", equipment: "", videoUrl: "", instructions: "" };
 
 export default function AdminPage() {
   const ready = useReady();
+  const session = useSession();
   const [tab, setTab] = useState<"exercises" | "programs">("exercises");
   const [exercises, setExercises] = useExercises();
   const [programs, setPrograms] = usePrograms();
@@ -15,6 +17,16 @@ export default function AdminPage() {
   const [notice, setNotice] = useState("");
 
   if (!ready) return null;
+
+  if (!canManage(session)) {
+    return (
+      <div className="card">
+        <h1 className="text-xl font-bold">Owners only</h1>
+        <p className="mt-1 text-sm text-muted">Only the app owners can add or change exercises and programs.</p>
+      </div>
+    );
+  }
+  const shared = session.mode === "accounts";
 
   const exportAll = () => {
     const blob = new Blob([JSON.stringify({ exercises, programs }, null, 2)], { type: "application/json" });
@@ -43,8 +55,9 @@ export default function AdminPage() {
       <div>
         <h1 className="text-2xl font-bold">Manage content</h1>
         <p className="mt-1 text-sm text-muted">
-          Add your own exercises, videos and programs. For now this is saved on this device only; use
-          Export to back it up or move it.
+          {shared
+            ? "Add exercises, videos and programs. Every member sees your changes as soon as you save."
+            : "Add exercises, videos and programs. Accounts are not set up yet, so this is saved on this device only."}
         </p>
       </div>
 
@@ -77,7 +90,7 @@ export default function AdminPage() {
       {notice && <p className="text-sm text-muted">{notice}</p>}
 
       {tab === "exercises" ? (
-        <ExerciseManager exercises={exercises} setExercises={setExercises} programs={programs} />
+        <ExerciseManager exercises={exercises} setExercises={setExercises} programs={programs} uploads={session.uploads} />
       ) : (
         <ProgramManager programs={programs} setPrograms={setPrograms} exercises={exercises} />
       )}
@@ -89,12 +102,44 @@ function ExerciseManager({
   exercises,
   setExercises,
   programs,
+  uploads,
 }: {
   exercises: Exercise[];
   setExercises: (next: Exercise[]) => void;
   programs: Program[];
+  uploads: boolean;
 }) {
   const [form, setForm] = useState<Exercise | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState("");
+
+  const uploadVideo = async (file: File) => {
+    setUploadError("");
+    setProgress(0);
+    try {
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentType: file.type, size: file.size }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error ?? "Upload failed. Try again.");
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", data.uploadUrl);
+        xhr.setRequestHeader("Content-Type", file.type);
+        xhr.upload.onprogress = (e) => e.lengthComputable && setProgress(Math.round((e.loaded / e.total) * 100));
+        xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("Upload failed. Try again.")));
+        xhr.onerror = () => reject(new Error("Upload failed. Check your connection and try again."));
+        xhr.send(file);
+      });
+      setForm((f) => (f ? { ...f, videoUrl: data.publicUrl } : f));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Upload failed. Try again.");
+    } finally {
+      setProgress(null);
+    }
+  };
 
   const save = () => {
     if (!form || !form.name.trim()) return;
@@ -140,16 +185,52 @@ function ExerciseManager({
             <input className="input" placeholder="Dumbbells" value={form.equipment} onChange={(e) => setForm({ ...form, equipment: e.target.value })} />
           </label>
         </div>
-        <label className="block">
-          <span className="label">Video link (YouTube or a direct video file)</span>
-          <input className="input" type="url" placeholder="https://" value={form.videoUrl ?? ""} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} />
-        </label>
+        <div>
+          <label className="block">
+            <span className="label">Video{uploads ? " (upload a file or paste a link)" : " link (YouTube or a direct video file)"}</span>
+            <input className="input" type="url" placeholder="https://" value={form.videoUrl ?? ""} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} />
+          </label>
+          {uploads && (
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <label className={`btn btn-sm ${progress !== null ? "pointer-events-none opacity-50" : ""}`}>
+                {form.videoUrl ? "Replace with a file" : "Upload a video file"}
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime"
+                  className="sr-only"
+                  disabled={progress !== null}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void uploadVideo(f);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              {progress !== null && (
+                <span className="text-sm text-muted" role="status">
+                  Uploading… {progress}%
+                </span>
+              )}
+              <span className="text-xs text-muted">MP4, WebM or MOV, up to 500 MB</span>
+            </div>
+          )}
+          {uploadError && (
+            <p className="mt-2 text-sm text-danger" role="alert">
+              {uploadError}
+            </p>
+          )}
+          {form.videoUrl && progress === null && (
+            <div className="mt-3">
+              <VideoPlayer url={form.videoUrl} title={form.name || "Preview"} />
+            </div>
+          )}
+        </div>
         <label className="block">
           <span className="label">How to do it</span>
           <textarea className="input" rows={3} value={form.instructions ?? ""} onChange={(e) => setForm({ ...form, instructions: e.target.value })} />
         </label>
         <div className="flex gap-2">
-          <button className="btn btn-primary" onClick={save} disabled={!form.name.trim()}>
+          <button className="btn btn-primary" onClick={save} disabled={!form.name.trim() || progress !== null}>
             Save exercise
           </button>
           <button className="btn" onClick={() => setForm(null)}>
