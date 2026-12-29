@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { newId, useExercises, usePrograms, useReady } from "@/lib/store";
+import { canManage, newId, useExercises, usePrograms, useReady, useSession } from "@/lib/store";
 import { MUSCLES, type Exercise, type Program, type ProgramItem } from "@/lib/types";
 
 const BLANK: Exercise = { id: "", name: "", muscle: "Chest", equipment: "", videoUrl: "", instructions: "" };
 
 export default function AdminPage() {
   const ready = useReady();
+  const session = useSession();
   const [tab, setTab] = useState<"exercises" | "programs">("exercises");
   const [exercises, setExercises] = useExercises();
   const [programs, setPrograms] = usePrograms();
@@ -15,6 +16,16 @@ export default function AdminPage() {
   const [notice, setNotice] = useState("");
 
   if (!ready) return null;
+
+  if (!canManage(session)) {
+    return (
+      <div className="card">
+        <h1 className="text-xl font-bold">Owners only</h1>
+        <p className="mt-1 text-sm text-muted">Only the app owners can add or change exercises and programs.</p>
+      </div>
+    );
+  }
+  const shared = session.mode === "accounts";
 
   const exportAll = () => {
     const blob = new Blob([JSON.stringify({ exercises, programs }, null, 2)], { type: "application/json" });
@@ -43,8 +54,9 @@ export default function AdminPage() {
       <div>
         <h1 className="text-2xl font-bold">Manage content</h1>
         <p className="mt-1 text-sm text-muted">
-          Add your own exercises, videos and programs. For now this is saved on this device only; use
-          Export to back it up or move it.
+          {shared
+            ? "Add exercises, videos and programs. Every member sees your changes as soon as you save."
+            : "Add exercises, videos and programs. Accounts are not set up yet, so this is saved on this device only."}
         </p>
       </div>
 

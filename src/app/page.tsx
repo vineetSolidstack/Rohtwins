@@ -9,18 +9,19 @@ import {
   useMealPlan,
   usePrograms,
   useReady,
+  useSession,
+  canManage,
 } from "@/lib/store";
 import { nextDayIndex, weekStreak, workoutsThisWeek } from "@/lib/training";
 
 const LINKS = [
-  { href: "/exercises", title: "Exercise library", text: "Videos and how-to for every movement." },
   { href: "/supplements", title: "Supplement check", text: "A short quiz. Evidence-based picks only." },
-  { href: "/coach", title: "Coach chat", text: "Ask about training, food or your plan." },
-  { href: "/admin", title: "Manage content", text: "Add your exercises, videos and programs." },
+  { href: "/admin", title: "Manage content", text: "Add exercises, videos and programs.", manage: true },
 ];
 
 export default function Home() {
   const ready = useReady();
+  const session = useSession();
   const [programs] = usePrograms();
   const [activeId] = useActiveProgramId();
   const [logs] = useLogs();
@@ -34,7 +35,10 @@ export default function Home() {
   return (
     <div className="space-y-4">
       <section className="card">
-        <p className="text-sm text-muted">{draft ? "Workout in progress" : "Next workout"}</p>
+        <p className="text-sm text-muted">
+          {session.user ? `Hi ${session.user.name.split(" ")[0]} · ` : ""}
+          {draft ? "Workout in progress" : "Next workout"}
+        </p>
         {program && day ? (
           <>
             <h1 className="mt-1 text-2xl font-bold">{draft ? draft.dayName : day.name}</h1>
@@ -48,9 +52,13 @@ export default function Home() {
         ) : (
           <>
             <h1 className="mt-1 text-2xl font-bold">No program yet</h1>
-            <Link href="/admin" className="btn btn-primary mt-4">
-              Create a program
-            </Link>
+            {canManage(session) ? (
+              <Link href="/admin" className="btn btn-primary mt-4">
+                Create a program
+              </Link>
+            ) : (
+              <p className="mt-2 text-sm text-muted">Programs are on the way. Check back soon.</p>
+            )}
           </>
         )}
       </section>
@@ -90,7 +98,7 @@ export default function Home() {
       </section>
 
       <section className="grid gap-3 sm:grid-cols-2">
-        {LINKS.map((l) => (
+        {LINKS.filter((l) => !("manage" in l) || canManage(session)).map((l) => (
           <Link key={l.href} href={l.href} className="card block hover:border-[#4a4b4f]">
             <h3 className="font-semibold">{l.title}</h3>
             <p className="mt-1 text-sm text-muted">{l.text}</p>

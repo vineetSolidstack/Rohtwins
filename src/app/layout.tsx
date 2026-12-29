@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import AuthGate from "@/components/AuthGate";
 import Nav from "@/components/Nav";
 import "./globals.css";
 
@@ -15,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Rohtwins",
-  description: "Training, meal plans and coaching in one place.",
+  description: "Training programs, workout tracking and meal plans.",
 };
 
 export const viewport: Viewport = {
@@ -31,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         <Nav />
         <main className="mx-auto w-full max-w-3xl px-4 pb-28 pt-6 sm:pb-12">
-          {children}
+          <AuthGate>{children}</AuthGate>
         </main>
       </body>
     </html>

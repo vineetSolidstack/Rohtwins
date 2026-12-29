@@ -46,9 +46,9 @@ export default function WorkoutPage() {
     return (
       <div className="card">
         <h1 className="text-xl font-bold">No program yet</h1>
-        <p className="mt-1 text-sm text-muted">Create one to start logging workouts.</p>
-        <Link href="/admin" className="btn btn-primary mt-4">
-          Create a program
+        <p className="mt-1 text-sm text-muted">Programs appear here once the owners publish one.</p>
+        <Link href="/" className="btn mt-4">
+          Back home
         </Link>
       </div>
     );
@@ -105,7 +105,7 @@ export default function WorkoutPage() {
           {program.description && <p className="mt-2 text-sm text-muted">{program.description}</p>}
 
           {program.days.length === 0 ? (
-            <p className="mt-4 text-sm text-muted">This program has no days yet. Add some in Manage content.</p>
+            <p className="mt-4 text-sm text-muted">This program has no days yet.</p>
           ) : (
             <>
               <p className="label mt-4">Day</p>

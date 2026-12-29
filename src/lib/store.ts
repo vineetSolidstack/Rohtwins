@@ -1,29 +1,217 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { CONTENT_KEYS, USER_KEYS } from "./keys";
 import { SEED_EXERCISES, SEED_PROGRAMS } from "./seed";
-import type {
-  BodyEntry,
-  ChatMessage,
-  Exercise,
-  MealPlan,
-  Profile,
-  Program,
-  WorkoutLog,
-} from "./types";
+import type { BodyEntry, Exercise, MealPlan, Profile, Program, WorkoutLog } from "./types";
 
-// Everything is stored in the browser for now. This file is the single place
-// to swap in a real backend (accounts, shared content) later.
+// Data lives in the browser first (so logging works with bad gym signal) and,
+// when accounts are on, is synced to the signed-in user's account.
 
 const PREFIX = "rohtwins:";
+const OWNER_KEY = PREFIX + "owner";
 const cache = new Map<string, unknown>();
 const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
+}
+
+// ---------- Session ----------
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  isAdmin: boolean;
+}
+
+export interface Session {
+  /** "local": no database configured, everything stays on this device. */
+  mode: "loading" | "local" | "accounts";
+  user: User | null;
+  /** True while some changes have not reached the server yet. */
+  unsynced: boolean;
+}
+
+let session: Session = { mode: "loading", user: null, unsynced: false };
+const LOADING: Session = session;
+
+const setSession = (patch: Partial<Session>) => {
+  session = { ...session, ...patch };
+  notify();
+};
+
+export const useSession = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => session,
+    () => LOADING,
+  );
+
+/** The app owner can edit shared content. Without accounts, anyone on the device can. */
+export const canManage = (s: Session) => s.mode === "local" || Boolean(s.user?.isAdmin);
+
+const isUserKey = (key: string) => (USER_KEYS as readonly string[]).includes(key);
+const isContentKey = (key: string) => (CONTENT_KEYS as readonly string[]).includes(key);
+
+function clearLocal(keys: readonly string[]) {
+  for (const key of keys) {
+    cache.delete(key);
+    try {
+      window.localStorage.removeItem(PREFIX + key);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function storeLocal(key: string, value: unknown) {
+  cache.set(key, value);
+  try {
+    window.localStorage.setItem(PREFIX + key, JSON.stringify(value));
+  } catch {
+    // Storage full or blocked: keep the in-memory value for this visit.
+  }
+}
+
+/** Loads the session, shared content and the user's data. Call on start and after sign-in. */
+export async function loadSession() {
+  let me: {
+    mode: "local" | "accounts";
+    user?: User | null;
+    data?: Record<string, unknown>;
+    content?: Record<string, unknown>;
+  };
+  try {
+    const res = await fetch("/api/me", { cache: "no-store" });
+    if (!res.ok) throw new Error();
+    me = await res.json();
+  } catch {
+    // Server unreachable: keep working from this device.
+    if (session.mode === "loading") setSession({ mode: "local", user: null });
+    return;
+  }
+
+  if (me.mode === "local" || !me.user) {
+    setSession({ mode: me.mode, user: null });
+    return;
+  }
+
+  // Never mix one member's cached data into another member's account.
+  let owner: string | null = null;
+  try {
+    owner = window.localStorage.getItem(OWNER_KEY);
+  } catch {
+    // ignore
+  }
+  if (owner && owner !== me.user.id) clearLocal(USER_KEYS);
+
+  session = { ...session, mode: "accounts", user: me.user };
+
+  for (const key of USER_KEYS) {
+    if (me.data && key in me.data) {
+      storeLocal(key, me.data[key]);
+    } else {
+      // Data made on this device before signing up moves into the account.
+      let raw: string | null = null;
+      try {
+        raw = window.localStorage.getItem(PREFIX + key);
+      } catch {
+        // ignore
+      }
+      if (raw !== null) queue(key);
+    }
+  }
+  for (const key of CONTENT_KEYS) {
+    if (me.content && key in me.content) storeLocal(key, me.content[key]);
+    else clearLocal([key]); // fall back to the built-in starter content
+  }
+  try {
+    window.localStorage.setItem(OWNER_KEY, me.user.id);
+  } catch {
+    // ignore
+  }
+  notify();
+}
+
+export async function signOut() {
+  await flush();
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } catch {
+    // ignore
+  }
+  clearLocal(USER_KEYS);
+  try {
+    window.localStorage.removeItem(OWNER_KEY);
+  } catch {
+    // ignore
+  }
+  dirty.clear();
+  setSession({ user: null, unsynced: false });
+}
+
+// ---------- Sync ----------
+
+const dirty = new Set<string>();
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+function queue(key: string, delay = 600) {
+  dirty.add(key);
+  clearTimeout(timer);
+  timer = setTimeout(flush, delay);
+}
+
+async function flush() {
+  clearTimeout(timer);
+  if (session.mode !== "accounts" || !session.user) return;
+  let failed = false;
+  for (const key of [...dirty]) {
+    const body = JSON.stringify({ value: cache.has(key) ? cache.get(key) : readRaw(key) });
+    const url = isContentKey(key) ? `/api/content/${key}` : `/api/data/${key}`;
+    try {
+      const res = await fetch(url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body,
+        keepalive: body.length < 60_000,
+      });
+      if (res.status === 401) {
+        // Session ended elsewhere: back to the sign-in screen, data stays on the device.
+        setSession({ user: null, unsynced: false });
+        return;
+      }
+      if (!res.ok) throw new Error();
+      dirty.delete(key);
+    } catch {
+      failed = true;
+    }
+  }
+  if (session.unsynced !== failed) setSession({ unsynced: failed });
+  if (failed) timer = setTimeout(flush, 8000);
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => void flush());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && dirty.size > 0) void flush();
+  });
+}
+
+// ---------- Stored values ----------
+
+function readRaw(key: string): unknown {
+  try {
+    const raw = window.localStorage.getItem(PREFIX + key);
+    return raw === null ? null : JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 function read<T>(key: string, fallback: T): T {
@@ -41,13 +229,11 @@ function read<T>(key: string, fallback: T): T {
 }
 
 function write<T>(key: string, value: T) {
-  cache.set(key, value);
-  try {
-    window.localStorage.setItem(PREFIX + key, JSON.stringify(value));
-  } catch {
-    // Storage full or blocked: keep the in-memory value for this visit.
+  storeLocal(key, value);
+  if (session.mode === "accounts" && session.user) {
+    if (isUserKey(key) || (isContentKey(key) && session.user.isAdmin)) queue(key);
   }
-  listeners.forEach((l) => l());
+  notify();
 }
 
 type Setter<T> = (next: T | ((prev: T) => T)) => void;
@@ -79,7 +265,6 @@ export function useReady() {
 
 const EMPTY_LOGS: WorkoutLog[] = [];
 const EMPTY_BODY: BodyEntry[] = [];
-const EMPTY_CHAT: ChatMessage[] = [];
 
 export const useExercises = () => useStored<Exercise[]>("exercises", SEED_EXERCISES);
 export const usePrograms = () => useStored<Program[]>("programs", SEED_PROGRAMS);
@@ -89,7 +274,6 @@ export const useDraft = () => useStored<WorkoutLog | null>("draft", null);
 export const useBody = () => useStored<BodyEntry[]>("body", EMPTY_BODY);
 export const useProfile = () => useStored<Profile | null>("profile", null);
 export const useMealPlan = () => useStored<MealPlan | null>("mealPlan", null);
-export const useChat = () => useStored<ChatMessage[]>("chat", EMPTY_CHAT);
 
 export const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
