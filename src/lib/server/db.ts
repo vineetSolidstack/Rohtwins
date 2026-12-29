@@ -36,6 +36,15 @@ CREATE TABLE IF NOT EXISTS password_resets (
   expires_at timestamptz NOT NULL,
   used_at timestamptz
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS muted_at timestamptz;
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id bigserial PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  deleted_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS chat_messages_user_at ON chat_messages (user_id, created_at);
 CREATE INDEX IF NOT EXISTS auth_attempts_email_at ON auth_attempts (email, at);
 `;
 

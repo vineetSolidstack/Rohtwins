@@ -31,7 +31,7 @@ export async function verifyPassword(password: string, stored: string) {
 
 export const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
-const isAdminEmail = (email: string) =>
+export const isAdminEmail = (email: string) =>
   (process.env.ADMIN_EMAILS ?? "")
     .split(",")
     .map((e) => e.trim().toLowerCase())

@@ -17,6 +17,7 @@ Then open http://localhost:3000.
 |---|---|
 | Train | Serves the next day of your program, pre-fills weight and rep targets from your last session, rest timer, exercise swaps |
 | Meals | Calorie and protein targets, a 7-day plan by diet, food style and budget, meal swaps, weekly grocery list |
+| Chat | One community room for all members. Owners can remove messages and mute members |
 | Progress | Strength trend per exercise, body weight, recent workouts |
 | Exercises | Library with video and instructions |
 | Supplements | Short quiz that only recommends well-evidenced basics |
@@ -89,6 +90,8 @@ hidden and videos are added by link.
 ## Current limits
 
 - No email verification at sign-up yet.
+- Chat is one room, text only, and checks for new messages every 4 seconds. There are no
+  private messages, notifications or word filters.
 - Replacing or deleting an exercise does not delete its old video file from storage.
 - If the same account is used on two devices at once, the most recent save wins.
 - Meal nutrition figures are estimates.

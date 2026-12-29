@@ -15,6 +15,7 @@ import {
 import { nextDayIndex, weekStreak, workoutsThisWeek } from "@/lib/training";
 
 const LINKS = [
+  { href: "/exercises", title: "Exercise library", text: "Videos and how-to for every movement." },
   { href: "/supplements", title: "Supplement check", text: "A short quiz. Evidence-based picks only." },
   { href: "/admin", title: "Manage content", text: "Add exercises, videos and programs.", manage: true },
 ];

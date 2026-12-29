@@ -8,7 +8,7 @@ const MAIN = [
   { href: "/", label: "Home" },
   { href: "/workout", label: "Train" },
   { href: "/meals", label: "Meals" },
-  { href: "/exercises", label: "Library" },
+  { href: "/chat", label: "Chat" },
   { href: "/progress", label: "Progress" },
 ];
 
@@ -19,7 +19,8 @@ export default function Nav() {
 
   const signedOut = session.mode === "loading" || (session.mode === "accounts" && !session.user);
   const top = [
-    ...MAIN.slice(1),
+    ...MAIN.slice(1).filter((l) => l.href !== "/chat" || session.mode === "accounts"),
+    { href: "/exercises", label: "Library" },
     { href: "/supplements", label: "Supplements" },
     ...(canManage(session) ? [{ href: "/admin", label: "Manage" }] : []),
   ];
@@ -63,7 +64,7 @@ export default function Nav() {
       {!signedOut && (
         <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-bg/95 backdrop-blur sm:hidden">
           <div className="grid grid-cols-5">
-            {MAIN.map((l) => (
+            {MAIN.map((l) => (l.href === "/chat" && session.mode !== "accounts" ? { href: "/exercises", label: "Library" } : l)).map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
