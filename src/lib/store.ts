@@ -38,9 +38,11 @@ export interface Session {
   unsynced: boolean;
   /** True when this user can upload video files. */
   uploads: boolean;
+  /** True when password reset by email is available. */
+  reset: boolean;
 }
 
-let session: Session = { mode: "loading", user: null, unsynced: false, uploads: false };
+let session: Session = { mode: "loading", user: null, unsynced: false, uploads: false, reset: false };
 const LOADING: Session = session;
 
 const setSession = (patch: Partial<Session>) => {
@@ -87,6 +89,7 @@ export async function loadSession() {
     mode: "local" | "accounts";
     user?: User | null;
     uploads?: boolean;
+    reset?: boolean;
     data?: Record<string, unknown>;
     content?: Record<string, unknown>;
   };
@@ -101,7 +104,7 @@ export async function loadSession() {
   }
 
   if (me.mode === "local" || !me.user) {
-    setSession({ mode: me.mode, user: null });
+    setSession({ mode: me.mode, user: null, reset: Boolean(me.reset) });
     return;
   }
 

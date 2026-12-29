@@ -29,7 +29,7 @@ export async function verifyPassword(password: string, stored: string) {
   return timingSafeEqual(actual, expected);
 }
 
-const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+export const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 
 const isAdminEmail = (email: string) =>
   (process.env.ADMIN_EMAILS ?? "")

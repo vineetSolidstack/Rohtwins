@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { currentUser, json } from "@/lib/server/auth";
 import { db, hasDb } from "@/lib/server/db";
+import { hasMail } from "@/lib/server/mail";
 import { hasStorage } from "@/lib/server/storage";
 
 /** Who is signed in, plus everything the app needs to start: shared content and the user's data. */
@@ -9,7 +10,7 @@ export async function GET() {
   if (!hasDb()) return json({ mode: "local" });
 
   const user = await currentUser();
-  if (!user) return json({ mode: "accounts", user: null });
+  if (!user) return json({ mode: "accounts", user: null, reset: hasMail() });
 
   const pool = await db();
   const [data, content] = await Promise.all([

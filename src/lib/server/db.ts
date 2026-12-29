@@ -29,6 +29,13 @@ CREATE TABLE IF NOT EXISTS auth_attempts (
   email text NOT NULL,
   at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash text PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz
+);
 CREATE INDEX IF NOT EXISTS auth_attempts_email_at ON auth_attempts (email, at);
 `;
 

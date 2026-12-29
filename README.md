@@ -50,6 +50,20 @@ The tables are created automatically on first use. Then:
 Without `DATABASE_URL` the app runs in single-device mode with no sign-in, which is handy for
 trying things out.
 
+## Password reset
+
+Members can reset a forgotten password by email once the site can send mail. Any SMTP service
+works (Resend, Brevo, Postmark, Gmail and others).
+
+| Variable | What it is |
+|---|---|
+| `SMTP_URL` | The mail service's SMTP address with its login, for example `smtps://user:password@smtp.example.com:465` |
+| `MAIL_FROM` | The sender, for example `Rohtwins <no-reply@yourdomain.com>` |
+| `APP_URL` | The site's public address, for example `https://yourdomain.com`. Reset links point here |
+
+The link works once and expires after 1 hour. Using it signs the account out on every other
+device. Without these settings the "Forgot your password?" link is hidden.
+
 ## Video upload
 
 Owners can upload video files from **Manage content** once the site has file storage. Any
@@ -74,7 +88,7 @@ hidden and videos are added by link.
 
 ## Current limits
 
-- No password reset or email verification yet. Both need an email-sending service.
+- No email verification at sign-up yet.
 - Replacing or deleting an exercise does not delete its old video file from storage.
 - If the same account is used on two devices at once, the most recent save wins.
 - Meal nutrition figures are estimates.
