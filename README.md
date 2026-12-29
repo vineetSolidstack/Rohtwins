@@ -50,10 +50,31 @@ The tables are created automatically on first use. Then:
 Without `DATABASE_URL` the app runs in single-device mode with no sign-in, which is handy for
 trying things out.
 
+## Video upload
+
+Owners can upload video files from **Manage content** once the site has file storage. Any
+S3-compatible service works; Cloudflare R2 suits video because it does not charge for bandwidth.
+
+| Variable | What it is |
+|---|---|
+| `S3_BUCKET` | Bucket name |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | An API key that can write to the bucket |
+| `S3_ENDPOINT` | The service's S3 address (R2: `https://<account-id>.r2.cloudflarestorage.com`). Leave empty for AWS S3 |
+| `S3_REGION` | `auto` for R2 (the default), or the AWS region |
+| `S3_PUBLIC_URL` | The public address files are read from (R2: the bucket's public or custom domain) |
+
+Two things to set on the bucket itself:
+
+1. **Public read access**, so members can play the videos.
+2. **A CORS rule** allowing `PUT` with the `Content-Type` header from your site's address, so the
+   browser can upload directly to storage.
+
+Videos can be MP4, WebM or MOV, up to 500 MB each. Without these settings the upload button is
+hidden and videos are added by link.
+
 ## Current limits
 
 - No password reset or email verification yet. Both need an email-sending service.
-- Videos are added by link (YouTube or a direct file URL). Uploading video files from the
-  Manage content screen needs a file storage service.
+- Replacing or deleting an exercise does not delete its old video file from storage.
 - If the same account is used on two devices at once, the most recent save wins.
 - Meal nutrition figures are estimates.

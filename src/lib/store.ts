@@ -36,9 +36,11 @@ export interface Session {
   user: User | null;
   /** True while some changes have not reached the server yet. */
   unsynced: boolean;
+  /** True when this user can upload video files. */
+  uploads: boolean;
 }
 
-let session: Session = { mode: "loading", user: null, unsynced: false };
+let session: Session = { mode: "loading", user: null, unsynced: false, uploads: false };
 const LOADING: Session = session;
 
 const setSession = (patch: Partial<Session>) => {
@@ -84,6 +86,7 @@ export async function loadSession() {
   let me: {
     mode: "local" | "accounts";
     user?: User | null;
+    uploads?: boolean;
     data?: Record<string, unknown>;
     content?: Record<string, unknown>;
   };
@@ -111,7 +114,7 @@ export async function loadSession() {
   }
   if (owner && owner !== me.user.id) clearLocal(USER_KEYS);
 
-  session = { ...session, mode: "accounts", user: me.user };
+  session = { ...session, mode: "accounts", user: me.user, uploads: Boolean(me.uploads) };
 
   for (const key of USER_KEYS) {
     if (me.data && key in me.data) {
@@ -153,7 +156,7 @@ export async function signOut() {
     // ignore
   }
   dirty.clear();
-  setSession({ user: null, unsynced: false });
+  setSession({ user: null, unsynced: false, uploads: false });
 }
 
 // ---------- Sync ----------
@@ -183,7 +186,7 @@ async function flush() {
       });
       if (res.status === 401) {
         // Session ended elsewhere: back to the sign-in screen, data stays on the device.
-        setSession({ user: null, unsynced: false });
+        setSession({ user: null, unsynced: false, uploads: false });
         return;
       }
       if (!res.ok) throw new Error();

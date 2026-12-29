@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { currentUser, json } from "@/lib/server/auth";
 import { db, hasDb } from "@/lib/server/db";
+import { hasStorage } from "@/lib/server/storage";
 
 /** Who is signed in, plus everything the app needs to start: shared content and the user's data. */
 export async function GET() {
@@ -18,6 +19,7 @@ export async function GET() {
   return json({
     mode: "accounts",
     user,
+    uploads: user.isAdmin && hasStorage(),
     data: Object.fromEntries(data.rows.map((r) => [r.key, r.value])),
     content: Object.fromEntries(content.rows.map((r) => [r.key, r.value])),
   });
